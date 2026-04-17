@@ -1,0 +1,99 @@
+# src/rag_memory/api/routes.py
+from __future__ import annotations
+
+import json
+import logging
+from uuid import UUID, uuid4
+
+import redis.asyncio as aioredis
+from fastapi import APIRouter, Header, Request
+from langchain_core.messages import HumanMessage
+
+from rag_memory.api.schemas import (
+    ChatRequest,
+    ChatResponse,
+    CreateSessionRequest,
+    CreateSessionResponse,
+    CreateUserRequest,
+    CreateUserResponse,
+    HealthResponse,
+    MemoryItem,
+    MemoryListResponse,
+)
+from rag_memory.chat.graph import get_graph
+from rag_memory.config import get_settings
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+@router.get("/health", response_model=HealthResponse)
+async def health() -> HealthResponse:
+    return HealthResponse(status="ok")
+
+
+@router.post("/users", response_model=CreateUserResponse, status_code=201)
+async def create_user(body: CreateUserRequest, request: Request) -> CreateUserResponse:
+    user_id = uuid4()
+    # Phase 3 will persist to PostgreSQL
+    return CreateUserResponse(user_id=user_id)
+
+
+@router.post("/sessions", response_model=CreateSessionResponse, status_code=201)
+async def create_session(
+    body: CreateSessionRequest,
+    request: Request,
+) -> CreateSessionResponse:
+    session_id = uuid4()
+    settings = get_settings()
+    r = aioredis.from_url(settings.redis_url, decode_responses=True)
+    key = f"session:{body.user_id}:{session_id}"
+    await r.setex(key, settings.session_ttl_seconds, json.dumps([]))
+    await r.aclose()
+    return CreateSessionResponse(session_id=session_id)
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def end_session(
+    session_id: UUID,
+    x_user_id: UUID = Header(...),
+) -> None:
+    settings = get_settings()
+    r = aioredis.from_url(settings.redis_url, decode_responses=True)
+    key = f"session:{x_user_id}:{session_id}"
+    await r.delete(key)
+    await r.aclose()
+
+
+@router.post("/chat/{session_id}", response_model=ChatResponse)
+async def chat(
+    session_id: UUID,
+    body: ChatRequest,
+    x_user_id: UUID = Header(...),
+) -> ChatResponse:
+    graph = get_graph()
+    config = {"configurable": {"thread_id": str(session_id)}}
+
+    result = await graph.ainvoke(
+        {
+            "messages": [HumanMessage(content=body.message)],
+            "user_id": str(x_user_id),
+            "session_id": str(session_id),
+            "retrieved_memories": [],
+            "turn_count": 0,
+        },
+        config=config,
+    )
+
+    ai_message = result["messages"][-1]
+    return ChatResponse(
+        response=ai_message.content,
+        session_id=session_id,
+        turn_count=result.get("turn_count", 1),
+    )
+
+
+@router.get("/memories/{user_id}", response_model=MemoryListResponse)
+async def list_memories(user_id: UUID) -> MemoryListResponse:
+    # Phase 2 will fill this with real Mem0 data
+    return MemoryListResponse(user_id=user_id, memories=[])
