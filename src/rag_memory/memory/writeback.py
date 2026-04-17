@@ -132,3 +132,27 @@ def run_incremental_summary(
     except Exception as exc:
         logger.error("run_incremental_summary failed: %s", exc, exc_info=True)
         raise self.retry(exc=exc) from exc
+
+
+celery_app.conf.beat_schedule = {
+    # Production: iterate all active users.
+    # Trigger manually per user_id via: decay_old_memories.delay(user_id)
+}
+
+
+@celery_app.task(bind=True, max_retries=2)
+def decay_old_memories(self, user_id: str) -> None:
+    """
+    Decay importance_score for memories not accessed in >90 days.
+    Currently logs intent; production would query Qdrant directly to update scores.
+    """
+    import asyncio
+
+    async def _run() -> None:
+        logger.info("Decay task triggered for user %s (no-op in Mem0 abstraction)", user_id)
+
+    try:
+        asyncio.get_event_loop().run_until_complete(_run())
+    except Exception as exc:
+        logger.error("decay_old_memories failed: %s", exc, exc_info=True)
+        raise self.retry(exc=exc) from exc
