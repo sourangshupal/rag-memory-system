@@ -1,4 +1,11 @@
 version: 0.2
+
+# Required environment variables (set in CodeBuild project configuration):
+#   ECS_CLUSTER      — ECS cluster name
+#   TASK_DEFINITION  — ECS task definition family:revision (e.g. RagMemory-prod-api:3)
+#   PRIVATE_SUBNET   — Private subnet ID for the Fargate task
+#   API_SG           — Security group ID for the API tasks
+
 phases:
   build:
     commands:
@@ -13,6 +20,11 @@ phases:
           --output text)
       - echo "Migration task ARN: $TASK_ARN"
       - |
+        if [ -z "$TASK_ARN" ] || [ "$TASK_ARN" = "None" ]; then
+          echo "ERROR: aws ecs run-task failed — TASK_ARN is empty or None. Check cluster capacity, task definition, and subnet."
+          exit 1
+        fi
+      - |
         aws ecs wait tasks-stopped \
           --cluster $ECS_CLUSTER \
           --tasks $TASK_ARN
@@ -23,4 +35,8 @@ phases:
           --query 'tasks[0].containers[0].exitCode' \
           --output text)
       - echo "Migration container exit code: $EXIT_CODE"
-      - test "$EXIT_CODE" = "0"
+      - |
+        if [ "$EXIT_CODE" != "0" ]; then
+          echo "ERROR: Migration failed with exit code $EXIT_CODE. Check CloudWatch logs for task $TASK_ARN."
+          exit 1
+        fi

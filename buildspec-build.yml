@@ -1,33 +1,37 @@
 version: 0.2
+
+# Required environment variables (set in CodeBuild project configuration):
+#   ECR_REGISTRY  — e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com
+
+env:
+  exported-variables:
+    - IMAGE_TAG
+
 phases:
   install:
     runtime-versions:
       python: 3.12
     commands:
       - pip install uv --no-cache-dir
-      - uv venv --python 3.12
-      - source .venv/bin/activate
-      - uv pip install -e ".[dev]"
+      - uv pip install --system --no-cache -e ".[dev]"
   pre_build:
     commands:
-      - source .venv/bin/activate
       - pytest tests/unit/ -v --tb=short
       - ruff check src/
+      - ruff format --check src/
       - aws ecr get-login-password --region $AWS_DEFAULT_REGION |
           docker login --username AWS --password-stdin $ECR_REGISTRY
   build:
     commands:
-      - source .venv/bin/activate
-      - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
-      - echo "$IMAGE_TAG" > /tmp/image_tag.txt
+      - export IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
       - docker build -t $ECR_REGISTRY/rag-memory:$IMAGE_TAG .
       - docker tag $ECR_REGISTRY/rag-memory:$IMAGE_TAG $ECR_REGISTRY/rag-memory:latest
   post_build:
     commands:
-      - IMAGE_TAG=$(cat /tmp/image_tag.txt)
       - docker push $ECR_REGISTRY/rag-memory:$IMAGE_TAG
       - docker push $ECR_REGISTRY/rag-memory:latest
       - printf '[{"name":"api","imageUri":"%s"}]' $ECR_REGISTRY/rag-memory:$IMAGE_TAG > imagedefinitions.json
+
 artifacts:
   files:
     - imagedefinitions.json
