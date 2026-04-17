@@ -2,7 +2,7 @@
   "env": "dev",
   "aurora": {
     "min_acu": 0.5,
-    "max_acu": 2,
+    "max_acu": 2.0,
     "backup_retention": 1,
     "deletion_protection": false,
     "rds_proxy": false

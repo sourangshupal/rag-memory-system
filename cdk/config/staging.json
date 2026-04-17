@@ -2,7 +2,7 @@
   "env": "staging",
   "aurora": {
     "min_acu": 0.5,
-    "max_acu": 4,
+    "max_acu": 4.0,
     "backup_retention": 3,
     "deletion_protection": false,
     "rds_proxy": true

@@ -1,8 +1,8 @@
 {
   "env": "prod",
   "aurora": {
-    "min_acu": 2,
-    "max_acu": 8,
+    "min_acu": 2.0,
+    "max_acu": 8.0,
     "backup_retention": 7,
     "deletion_protection": true,
     "rds_proxy": true
