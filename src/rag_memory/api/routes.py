@@ -68,6 +68,7 @@ async def end_session(
     session_id: UUID,
     x_user_id: UUID = Header(...),
 ) -> None:
+    """End a session and trigger async writeback."""
     settings = get_settings()
     r = aioredis.from_url(settings.redis_url, decode_responses=True)
     try:

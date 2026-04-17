@@ -1,0 +1,39 @@
+{
+  "env": "staging",
+  "aurora": {
+    "min_acu": 0.5,
+    "max_acu": 4,
+    "backup_retention": 3,
+    "deletion_protection": false,
+    "rds_proxy": true
+  },
+  "elasticache": {
+    "node_type": "cache.r6g.large",
+    "num_replicas": 1
+  },
+  "qdrant": {
+    "cpu": 2048,
+    "memory": 4096
+  },
+  "neo4j": {
+    "instance_type": "r6i.large",
+    "ebs_size_gb": 200,
+    "snapshots": true
+  },
+  "api": {
+    "cpu": 1024,
+    "memory": 2048,
+    "min_tasks": 2,
+    "max_tasks": 5
+  },
+  "worker": {
+    "cpu": 2048,
+    "memory": 4096,
+    "min_tasks": 1,
+    "max_tasks": 4,
+    "spot": true
+  },
+  "waf": true,
+  "multi_az": true,
+  "alerts_email": "paul.visionai@gmail.com"
+}

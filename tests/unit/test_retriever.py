@@ -1,7 +1,7 @@
 # tests/unit/test_retriever.py
-import pytest
 import math
-from rag_memory.memory.retriever import rrf_score, apply_recency_decay, fuse_results
+
+from rag_memory.memory.retriever import apply_recency_decay, fuse_results, rrf_score
 
 
 def test_rrf_score_higher_rank_scores_higher():

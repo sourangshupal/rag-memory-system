@@ -1,6 +1,7 @@
 # tests/unit/test_memory_client.py
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
 
 
 @pytest.mark.asyncio

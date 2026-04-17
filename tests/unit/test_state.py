@@ -1,6 +1,7 @@
 # tests/unit/test_state.py
-from rag_memory.chat.state import AgentState
 from langchain_core.messages import HumanMessage
+
+from rag_memory.chat.state import AgentState
 
 
 def test_agent_state_has_required_fields():

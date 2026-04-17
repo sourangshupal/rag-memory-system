@@ -10,6 +10,7 @@ def test_settings_loads_from_env():
     }
     with patch.dict(os.environ, env, clear=True):
         from importlib import reload
+
         import rag_memory.config as cfg_module
         reload(cfg_module)
         cfg_module._settings = None
@@ -30,6 +31,7 @@ def test_settings_defaults():
     }
     with patch.dict(os.environ, env, clear=True):
         from importlib import reload
+
         import rag_memory.config as cfg_module
         reload(cfg_module)
         cfg_module._settings = None

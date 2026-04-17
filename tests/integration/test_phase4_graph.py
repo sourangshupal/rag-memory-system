@@ -1,7 +1,8 @@
 # tests/integration/test_phase4_graph.py
-import pytest
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
+
+import pytest
 
 
 @pytest.mark.asyncio

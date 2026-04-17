@@ -1,6 +1,7 @@
 # tests/integration/test_phase1_chat.py
-import pytest
 from uuid import uuid4
+
+import pytest
 
 
 @pytest.mark.asyncio

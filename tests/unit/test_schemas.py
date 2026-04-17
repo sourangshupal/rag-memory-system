@@ -1,17 +1,14 @@
 # tests/unit/test_schemas.py
 from uuid import UUID
+
 import pytest
 from pydantic import ValidationError
+
 from rag_memory.api.schemas import (
     ChatRequest,
-    ChatResponse,
-    CreateSessionRequest,
-    CreateSessionResponse,
-    CreateUserRequest,
     CreateUserResponse,
-    MemoryItem,
-    MemoryListResponse,
     HealthResponse,
+    MemoryItem,
 )
 
 

@@ -1,6 +1,5 @@
 # tests/unit/test_assembler.py
-import pytest
-from rag_memory.memory.assembler import assemble_context, TOKEN_BUDGETS
+from rag_memory.memory.assembler import TOKEN_BUDGETS, assemble_context
 
 
 def test_token_budgets_defined():
