@@ -51,6 +51,8 @@ def mock_graph():
     with (
         patch("rag_memory.chat.graph.init_graph", AsyncMock()),
         patch("rag_memory.chat.graph.close_graph", AsyncMock()),
+        patch("rag_memory.graph.zep_client.init_graph_store", AsyncMock()),
+        patch("rag_memory.graph.zep_client.close_graph_store", AsyncMock()),
         patch("rag_memory.chat.graph.get_graph", return_value=mock_compiled),
         patch("rag_memory.api.routes.get_graph", return_value=mock_compiled),
         patch("rag_memory.profile.repository.init_pool", AsyncMock(return_value=MagicMock())),

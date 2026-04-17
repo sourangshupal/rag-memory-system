@@ -96,6 +96,17 @@ def process_session_end(
                 session_id=session_id,
             )
 
+        # Add session summary as an episode in the knowledge graph
+        if facts["summary_text"]:
+            from datetime import datetime
+
+            from rag_memory.graph.zep_client import add_episode
+            await add_episode(
+                name=f"session_{session_id}",
+                body=facts["summary_text"],
+                reference_time=datetime.utcnow(),
+            )
+
     try:
         asyncio.get_event_loop().run_until_complete(_run())
     except Exception as exc:

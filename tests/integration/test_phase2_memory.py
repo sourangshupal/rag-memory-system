@@ -15,7 +15,7 @@ async def test_chat_with_memory_injects_context(client):
         {"memory": "Paul prefers Python over R", "score": 0.87},
     ]
 
-    with patch("rag_memory.chat.nodes.search_memory", AsyncMock(return_value=mock_memories)):
+    with patch("rag_memory.memory.client.search_memory", AsyncMock(return_value=mock_memories)):
         resp = await client.post(
             f"/chat/{session_id}",
             json={"message": "What language do I prefer?"},
@@ -33,7 +33,7 @@ async def test_memory_retrieval_failure_is_non_fatal(client):
     session_id = str(uuid4())
 
     with patch(
-        "rag_memory.chat.nodes.search_memory",
+        "rag_memory.memory.client.search_memory",
         AsyncMock(side_effect=Exception("Qdrant unavailable")),
     ):
         resp = await client.post(

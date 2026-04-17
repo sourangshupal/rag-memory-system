@@ -30,7 +30,10 @@ async def lifespan(app: FastAPI):
     pool = await init_pool(settings.database_url)
     await run_migrations(pool)
     await init_graph()
+    from rag_memory.graph.zep_client import close_graph_store, init_graph_store
+    await init_graph_store()
     yield
+    await close_graph_store()
     await close_graph()
     await close_pool()
 

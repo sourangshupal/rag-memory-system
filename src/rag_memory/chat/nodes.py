@@ -9,7 +9,6 @@ from langchain_openai import ChatOpenAI
 from rag_memory.chat.state import AgentState
 from rag_memory.config import get_settings
 from rag_memory.memory.assembler import assemble_context
-from rag_memory.memory.client import search_memory
 
 logger = logging.getLogger(__name__)
 
@@ -21,18 +20,19 @@ _SYSTEM_PROMPT = (
 
 
 async def retrieve_node(state: AgentState) -> dict:
-    """Retrieve top-K memories from Mem0 (Qdrant) for the current query."""
+    """Phase 4: fan-out to Mem0 + Graphiti + PostgreSQL, fuse with RRF."""
+    from rag_memory.memory.retriever import parallel_retrieve
+
     query = state["messages"][-1].content if state["messages"] else ""
     user_id = state["user_id"]
 
     try:
-        memories = await search_memory(query=query, user_id=user_id, top_k=10)
-        memory_texts = [m.get("memory", m.get("text", "")) for m in memories]
+        memories = await parallel_retrieve(query=query, user_id=user_id, top_k=10)
     except Exception as exc:
-        logger.warning("Memory retrieval failed (non-fatal): %s", exc)
-        memory_texts = []
+        logger.warning("parallel_retrieve failed (non-fatal): %s", exc)
+        memories = []
 
-    return {"retrieved_memories": memory_texts}
+    return {"retrieved_memories": memories}
 
 
 async def generate_node(state: AgentState) -> dict:

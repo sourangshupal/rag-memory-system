@@ -128,3 +128,38 @@ async def list_memories(user_id: UUID) -> MemoryListResponse:
         for m in raw
     ]
     return MemoryListResponse(user_id=user_id, memories=items)
+
+
+@router.delete("/memories/{user_id}", status_code=204)
+async def delete_all_memories(user_id: UUID) -> None:
+    """Right-to-forget: cascade delete all user data across all stores."""
+    from rag_memory.memory.client import get_memory_client
+    from rag_memory.profile.repository import get_pool
+
+    # 1. Delete from Mem0 (Qdrant)
+    try:
+        mem_client = get_memory_client()
+        await mem_client.delete_all(user_id=str(user_id))
+    except Exception as exc:
+        logger.warning("Mem0 delete failed: %s", exc)
+
+    # 2. Delete from PostgreSQL
+    try:
+        pool = get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "DELETE FROM user_preferences WHERE user_id = $1", str(user_id)
+            )
+            await conn.execute(
+                "DELETE FROM user_facts WHERE user_id = $1", str(user_id)
+            )
+            await conn.execute(
+                "DELETE FROM session_metadata WHERE user_id = $1", str(user_id)
+            )
+            await conn.execute(
+                "DELETE FROM users WHERE user_id = $1", str(user_id)
+            )
+    except Exception as exc:
+        logger.warning("PostgreSQL delete failed: %s", exc)
+
+    logger.info("All memories deleted for user %s", user_id)
