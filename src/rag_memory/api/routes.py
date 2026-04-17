@@ -17,7 +17,6 @@ from rag_memory.api.schemas import (
     CreateUserRequest,
     CreateUserResponse,
     HealthResponse,
-    MemoryItem,
     MemoryListResponse,
 )
 from rag_memory.chat.graph import get_graph
@@ -64,9 +63,19 @@ async def end_session(
     r = aioredis.from_url(settings.redis_url, decode_responses=True)
     try:
         key = f"session:{x_user_id}:{session_id}"
+        raw = await r.get(key)
         await r.delete(key)
     finally:
         await r.aclose()
+
+    turns = json.loads(raw) if raw else []
+    if turns:
+        from rag_memory.memory.writeback import process_session_end
+        process_session_end.delay(
+            user_id=str(x_user_id),
+            session_id=str(session_id),
+            turns=turns,
+        )
 
 
 @router.post("/chat/{session_id}", response_model=ChatResponse)
