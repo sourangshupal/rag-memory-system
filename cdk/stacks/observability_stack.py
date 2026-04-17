@@ -5,13 +5,11 @@ from typing import Any
 import aws_cdk as cdk
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
-from aws_cdk import aws_ecs as ecs
-from aws_cdk import aws_logs as logs
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as sns_subs
 from constructs import Construct
-from stacks.compute_stack import ComputeStack  # noqa: E402
-from stacks.data_stack import DataStack  # noqa: E402
+from stacks.compute_stack import ComputeStack
+from stacks.data_stack import DataStack
 
 
 class ObservabilityStack(cdk.Stack):
