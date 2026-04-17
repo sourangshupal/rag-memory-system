@@ -112,3 +112,23 @@ def process_session_end(
     except Exception as exc:
         logger.error("process_session_end failed: %s", exc, exc_info=True)
         raise self.retry(exc=exc) from exc
+
+
+@celery_app.task(bind=True, max_retries=3, default_retry_delay=5)
+def run_incremental_summary(
+    self,
+    session_id: str,
+    new_turns: list[dict[str, str]],
+) -> None:
+    """Run rolling incremental summarization every N turns."""
+    import asyncio
+
+    from rag_memory.summarization.incremental import update_incremental_summary
+
+    try:
+        asyncio.get_event_loop().run_until_complete(
+            update_incremental_summary(session_id=session_id, new_turns=new_turns)
+        )
+    except Exception as exc:
+        logger.error("run_incremental_summary failed: %s", exc, exc_info=True)
+        raise self.retry(exc=exc) from exc

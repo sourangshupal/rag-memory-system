@@ -22,6 +22,7 @@ from rag_memory.api.schemas import (
 )
 from rag_memory.chat.graph import get_graph
 from rag_memory.config import get_settings
+from rag_memory.summarization.incremental import should_summarize
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -107,6 +108,20 @@ async def chat(
     )
 
     ai_message = result["messages"][-1]
+
+    # Dispatch incremental summarization every N turns (non-blocking)
+    turn_count = result.get("turn_count", 1)
+    if should_summarize(turn_count, get_settings().summarization_interval):
+        from rag_memory.memory.writeback import run_incremental_summary
+
+        run_incremental_summary.delay(
+            session_id=str(session_id),
+            new_turns=[
+                {"role": "user", "content": body.message},
+                {"role": "assistant", "content": ai_message.content},
+            ],
+        )
+
     return ChatResponse(
         response=ai_message.content,
         session_id=session_id,
