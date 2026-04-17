@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import logging
+
+from celery import Celery
+
+from rag_memory.config import get_settings
+
+logger = logging.getLogger(__name__)
+
+
+def _make_celery() -> Celery:
+    settings = get_settings()
+    return Celery(
+        "rag_memory",
+        broker=settings.redis_url,
+        backend=settings.redis_url,
+    )
+
+
+celery_app = _make_celery()
+
+
+@celery_app.task(bind=True, max_retries=3, default_retry_delay=5)
+def write_back_turn(
+    self,
+    user_id: str,
+    session_id: str,
+    user_message: str,
+    assistant_message: str,
+) -> None:
+    """Persist a completed turn to Mem0 vector store."""
+    import asyncio
+
+    from rag_memory.memory.client import add_memory
+
+    async def _run() -> None:
+        await add_memory(
+            messages=[
+                {"role": "user", "content": user_message},
+                {"role": "assistant", "content": assistant_message},
+            ],
+            user_id=user_id,
+        )
+
+    try:
+        asyncio.get_event_loop().run_until_complete(_run())
+    except Exception as exc:
+        logger.error("write_back_turn failed: %s", exc, exc_info=True)
+        raise self.retry(exc=exc) from exc
+
+
+@celery_app.task(bind=True, max_retries=3, default_retry_delay=10)
+def process_session_end(
+    self,
+    user_id: str,
+    session_id: str,
+    turns: list[dict[str, str]],
+) -> None:
+    """Run session summarization + entity extraction on session end."""
+    import asyncio
+
+    from rag_memory.memory.client import add_memory
+    from rag_memory.summarization.session import extract_session_facts
+
+    async def _run() -> None:
+        facts = await extract_session_facts(turns, user_id, session_id)
+        if facts["summary_text"]:
+            await add_memory(
+                messages=[{"role": "system", "content": facts["summary_text"]}],
+                user_id=user_id,
+            )
+        logger.info(
+            "Session %s processed: %d facts extracted",
+            session_id,
+            len(facts.get("extracted_facts", [])),
+        )
+
+    try:
+        asyncio.get_event_loop().run_until_complete(_run())
+    except Exception as exc:
+        logger.error("process_session_end failed: %s", exc, exc_info=True)
+        raise self.retry(exc=exc) from exc
