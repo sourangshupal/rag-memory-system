@@ -19,10 +19,12 @@ phases:
     commands:
       - source .venv/bin/activate
       - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-8)
+      - echo "$IMAGE_TAG" > /tmp/image_tag.txt
       - docker build -t $ECR_REGISTRY/rag-memory:$IMAGE_TAG .
       - docker tag $ECR_REGISTRY/rag-memory:$IMAGE_TAG $ECR_REGISTRY/rag-memory:latest
   post_build:
     commands:
+      - IMAGE_TAG=$(cat /tmp/image_tag.txt)
       - docker push $ECR_REGISTRY/rag-memory:$IMAGE_TAG
       - docker push $ECR_REGISTRY/rag-memory:latest
       - printf '[{"name":"api","imageUri":"%s"}]' $ECR_REGISTRY/rag-memory:$IMAGE_TAG > imagedefinitions.json
