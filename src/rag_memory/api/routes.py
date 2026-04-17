@@ -47,9 +47,11 @@ async def create_session(
     session_id = uuid4()
     settings = get_settings()
     r = aioredis.from_url(settings.redis_url, decode_responses=True)
-    key = f"session:{body.user_id}:{session_id}"
-    await r.setex(key, settings.session_ttl_seconds, json.dumps([]))
-    await r.aclose()
+    try:
+        key = f"session:{body.user_id}:{session_id}"
+        await r.setex(key, settings.session_ttl_seconds, json.dumps([]))
+    finally:
+        await r.aclose()
     return CreateSessionResponse(session_id=session_id)
 
 
@@ -60,9 +62,11 @@ async def end_session(
 ) -> None:
     settings = get_settings()
     r = aioredis.from_url(settings.redis_url, decode_responses=True)
-    key = f"session:{x_user_id}:{session_id}"
-    await r.delete(key)
-    await r.aclose()
+    try:
+        key = f"session:{x_user_id}:{session_id}"
+        await r.delete(key)
+    finally:
+        await r.aclose()
 
 
 @router.post("/chat/{session_id}", response_model=ChatResponse)
