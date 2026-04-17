@@ -154,8 +154,8 @@ class ComputeStack(cdk.Stack):
         }
 
         app_env = {
-            "ENVIRONMENT": "production",
-            "LOG_LEVEL": "INFO",
+            "ENVIRONMENT": env_name,
+            "LOG_LEVEL": config.get("log_level", "INFO"),
             "NEO4J_USER": "neo4j",
             "QDRANT_COLLECTION_NAME": "user_memories",
         }
@@ -357,32 +357,20 @@ class ComputeStack(cdk.Stack):
         )
 
         # ── Worker Service (Fargate Spot or on-demand) ───────────────────────
+        worker_service_kwargs: dict[str, Any] = {
+            "cluster": self.ecs_cluster,
+            "task_definition": worker_task,
+            "desired_count": config["worker"]["min_tasks"],
+            "vpc_subnets": ec2.SubnetSelection(subnet_group_name="private-app"),
+            "security_groups": [security.worker_sg],
+            "assign_public_ip": False,
+        }
         if config["worker"]["spot"]:
-            self.worker_service = ecs.FargateService(
-                self,
-                "WorkerService",
-                cluster=self.ecs_cluster,
-                task_definition=worker_task,
-                desired_count=config["worker"]["min_tasks"],
-                vpc_subnets=ec2.SubnetSelection(subnet_group_name="private-app"),
-                security_groups=[security.worker_sg],
-                assign_public_ip=False,
-                capacity_provider_strategies=[
-                    ecs.CapacityProviderStrategy(capacity_provider="FARGATE_SPOT", weight=4),
-                    ecs.CapacityProviderStrategy(capacity_provider="FARGATE", weight=1),
-                ],
-            )
-        else:
-            self.worker_service = ecs.FargateService(
-                self,
-                "WorkerService",
-                cluster=self.ecs_cluster,
-                task_definition=worker_task,
-                desired_count=config["worker"]["min_tasks"],
-                vpc_subnets=ec2.SubnetSelection(subnet_group_name="private-app"),
-                security_groups=[security.worker_sg],
-                assign_public_ip=False,
-            )
+            worker_service_kwargs["capacity_provider_strategies"] = [
+                ecs.CapacityProviderStrategy(capacity_provider="FARGATE_SPOT", weight=4),
+                ecs.CapacityProviderStrategy(capacity_provider="FARGATE", weight=1),
+            ]
+        self.worker_service = ecs.FargateService(self, "WorkerService", **worker_service_kwargs)
 
         # Worker Step Scaling on CeleryQueueDepth
         worker_scaling = self.worker_service.auto_scale_task_count(
