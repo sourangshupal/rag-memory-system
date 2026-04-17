@@ -45,26 +45,25 @@ services:
       timeout: 5s
       retries: 5
 
-  # Neo4j — uncomment in Phase 4
-  # neo4j:
-  #   image: neo4j:5.18
-  #   environment:
-  #     NEO4J_AUTH: neo4j/password
-  #     NEO4J_PLUGINS: '["apoc"]'
-  #   ports:
-  #     - "7474:7474"
-  #     - "7687:7687"
-  #   volumes:
-  #     - neo4j_data:/data
-  #   restart: unless-stopped
-  #   healthcheck:
-  #     test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "password", "RETURN 1"]
-  #     interval: 15s
-  #     timeout: 10s
-  #     retries: 10
+  neo4j:
+    image: neo4j:5.18
+    environment:
+      NEO4J_AUTH: neo4j/password
+      NEO4J_PLUGINS: '["apoc"]'
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "password", "RETURN 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
 
 volumes:
   qdrant_data:
   redis_data:
   postgres_data:
-  # neo4j_data:
+  neo4j_data:
