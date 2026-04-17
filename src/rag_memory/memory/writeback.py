@@ -76,6 +76,26 @@ def process_session_end(
             len(facts.get("extracted_facts", [])),
         )
 
+        # Write extracted facts to PostgreSQL
+        from rag_memory.profile.repository import upsert_fact, upsert_preference
+        for fact in facts.get("extracted_facts", []):
+            if fact.get("subject") == "user":
+                await upsert_fact(
+                    user_id=user_id,
+                    key=fact["relation"],
+                    value=fact["object"],
+                    confidence=fact.get("confidence", 0.5),
+                    session_id=session_id,
+                )
+        for pref in facts.get("preferences_updated", []):
+            await upsert_preference(
+                user_id=user_id,
+                key=pref["key"],
+                value=pref["value"],
+                confidence=pref.get("confidence", 0.5),
+                session_id=session_id,
+            )
+
     try:
         asyncio.get_event_loop().run_until_complete(_run())
     except Exception as exc:

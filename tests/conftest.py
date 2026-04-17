@@ -23,6 +23,17 @@ def mock_env(monkeypatch):
     monkeypatch.setenv("NEO4J_PASSWORD", "password")
 
 
+def _make_mock_pool():
+    """Return a mock asyncpg pool that supports 'async with pool.acquire()'."""
+    mock_conn = AsyncMock()
+    mock_conn.execute = AsyncMock()
+    mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+    mock_conn.__aexit__ = AsyncMock(return_value=False)
+    mock_pool = MagicMock()
+    mock_pool.acquire = MagicMock(return_value=mock_conn)
+    return mock_pool
+
+
 @pytest.fixture
 def mock_graph():
     """Patch LangGraph so tests don't need a real PG connection."""
@@ -42,6 +53,11 @@ def mock_graph():
         patch("rag_memory.chat.graph.close_graph", AsyncMock()),
         patch("rag_memory.chat.graph.get_graph", return_value=mock_compiled),
         patch("rag_memory.api.routes.get_graph", return_value=mock_compiled),
+        patch("rag_memory.profile.repository.init_pool", AsyncMock(return_value=MagicMock())),
+        patch("rag_memory.profile.repository.close_pool", AsyncMock()),
+        patch("rag_memory.profile.models.run_migrations", AsyncMock()),
+        patch("rag_memory.profile.repository.get_pool", return_value=_make_mock_pool()),
+        patch("rag_memory.memory.client.search_memory", AsyncMock(return_value=[])),
     ):
         yield mock_ainvoke
 

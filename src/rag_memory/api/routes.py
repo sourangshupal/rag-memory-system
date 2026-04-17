@@ -17,6 +17,7 @@ from rag_memory.api.schemas import (
     CreateUserRequest,
     CreateUserResponse,
     HealthResponse,
+    MemoryItem,
     MemoryListResponse,
 )
 from rag_memory.chat.graph import get_graph
@@ -33,8 +34,15 @@ async def health() -> HealthResponse:
 
 @router.post("/users", response_model=CreateUserResponse, status_code=201)
 async def create_user(body: CreateUserRequest, request: Request) -> CreateUserResponse:
+    from rag_memory.profile.repository import get_pool
     user_id = uuid4()
-    # Phase 3 will persist to PostgreSQL
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO users (user_id, name, email) VALUES ($1, $2, $3) "
+            "ON CONFLICT (email) DO NOTHING",
+            str(user_id), body.name, body.email,
+        )
     return CreateUserResponse(user_id=user_id)
 
 
@@ -108,5 +116,15 @@ async def chat(
 
 @router.get("/memories/{user_id}", response_model=MemoryListResponse)
 async def list_memories(user_id: UUID) -> MemoryListResponse:
-    # Phase 2 will fill this with real Mem0 data
-    return MemoryListResponse(user_id=user_id, memories=[])
+    from rag_memory.memory.client import search_memory
+    raw = await search_memory(query="", user_id=str(user_id), top_k=50)
+    items = [
+        MemoryItem(
+            memory_id=uuid4(),
+            content=m.get("memory", m.get("text", "")),
+            memory_type=m.get("metadata", {}).get("memory_type", "general"),
+            importance_score=m.get("score", 0.5),
+        )
+        for m in raw
+    ]
+    return MemoryListResponse(user_id=user_id, memories=items)

@@ -36,7 +36,7 @@ async def retrieve_node(state: AgentState) -> dict:
 
 
 async def generate_node(state: AgentState) -> dict:
-    """Assemble context and call gpt-4o-mini."""
+    """Assemble context with user profile + memories, then call gpt-4o-mini."""
     settings = get_settings()
     llm = ChatOpenAI(
         model=settings.openai_llm_model,
@@ -44,10 +44,22 @@ async def generate_node(state: AgentState) -> dict:
         temperature=0.7,
     )
 
-    # Build context block from retrieved memories
+    # Fetch user profile from PostgreSQL
+    user_profile_text = ""
+    try:
+        from rag_memory.profile.repository import get_active_facts, get_preferences
+        prefs = await get_preferences(user_id=state["user_id"])
+        facts = await get_active_facts(user_id=state["user_id"])
+        if prefs or facts:
+            pref_lines = [f"{p['preference_key']}: {p['preference_value']}" for p in prefs[:5]]
+            fact_lines = [f"{f['fact_key']}: {f['fact_value']}" for f in facts[:5]]
+            user_profile_text = "\n".join(pref_lines + fact_lines)
+    except Exception as exc:
+        logger.warning("Profile fetch failed (non-fatal): %s", exc)
+
     context = assemble_context(
         system_prompt=_SYSTEM_PROMPT,
-        user_profile="",  # Phase 3 fills this from PostgreSQL
+        user_profile=user_profile_text,
         long_term_memories=state.get("retrieved_memories", []),
         window_messages=[],
     )
