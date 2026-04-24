@@ -63,6 +63,7 @@ quote-style = "double"
 asyncio_mode = "auto"
 testpaths = ["tests"]
 pythonpath = ["src"]
+addopts = "--cov=src/rag_memory --cov-fail-under=95"
 
 [tool.mypy]
 python_version = "3.12"
